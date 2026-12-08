@@ -1,0 +1,14 @@
+{
+  "name": "Lyra",
+  "short_name": "Lyra",
+  "description": "私有化自托管音乐流媒体",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0b0d",
+  "theme_color": "#0b0b0d",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

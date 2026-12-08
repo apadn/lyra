@@ -1,0 +1,10 @@
+.tmp-test/
+data/
+music/
+*.tar
+*.tar.gz
+*.db
+*.db-shm
+*.db-wal
+.DS_Store
+.workbuddy/

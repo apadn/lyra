@@ -1,0 +1,8 @@
+.git
+data
+music
+*.tar
+*.tar.gz
+*.db
+.DS_Store
+README.md
