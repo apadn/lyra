@@ -8,8 +8,6 @@ services:
       - "${LYRA_PORT:-4533}:4533"
     environment:
       LYRA_PORT: 4533
-      LYRA_ADMIN_USER: ${LYRA_ADMIN_USER:-admin}
-      LYRA_ADMIN_PASSWORD: ${LYRA_ADMIN_PASSWORD:-lyra123}
       LYRA_SCAN_ON_START: "true"
       LYRA_SCAN_INTERVAL: "0"
       TZ: ${TZ:-Asia/Shanghai}

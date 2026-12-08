@@ -16,8 +16,6 @@ type Config struct {
 	ScanInterval time.Duration
 	FFmpeg       string
 	FFprobe      string
-	AdminUser    string
-	AdminPass    string
 	TrustProxy   bool
 }
 
@@ -32,8 +30,6 @@ func Load() Config {
 		ScanInterval: time.Duration(envInt("LYRA_SCAN_INTERVAL", 0)) * time.Minute,
 		FFmpeg:       env("LYRA_FFMPEG", "ffmpeg"),
 		FFprobe:      env("LYRA_FFPROBE", "ffprobe"),
-		AdminUser:    env("LYRA_ADMIN_USER", "admin"),
-		AdminPass:    env("LYRA_ADMIN_PASSWORD", ""),
 		TrustProxy:   envBool("LYRA_TRUST_PROXY", false),
 	}
 }

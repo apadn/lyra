@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"strconv"
 	"syscall"
 	"time"
@@ -37,7 +36,9 @@ func main() {
 	if err != nil {
 		log.Fatalf("初始化密钥失败: %v", err)
 	}
-	seedAdmin(st, crypt, cfg)
+	if st.CountUsers() == 0 {
+		log.Printf("还没有账号，打开网页创建第一个管理员")
+	}
 
 	tr := transcode.New(cfg.FFmpeg)
 	if !tr.Available() {
@@ -77,26 +78,6 @@ func main() {
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer shutdownCancel()
 	_ = srv.Shutdown(shutdownCtx)
-}
-
-func seedAdmin(st *store.Store, crypt *auth.Cipher, cfg config.Config) {
-	if st.CountUsers() > 0 {
-		return
-	}
-	password := cfg.AdminPass
-	generated := false
-	if password == "" {
-		password = auth.RandomPassword(10)
-		generated = true
-	}
-	if _, err := st.CreateUser(cfg.AdminUser, crypt.Encrypt(password), true, ""); err != nil {
-		log.Fatalf("创建管理员失败: %v", err)
-	}
-	log.Printf("已创建管理员账号: %s / %s", cfg.AdminUser, password)
-	if generated {
-		path := filepath.Join(cfg.DataDir, "initial-password.txt")
-		_ = os.WriteFile(path, []byte("username: "+cfg.AdminUser+"\npassword: "+password+"\n"), 0o600)
-	}
 }
 
 func logRequests(next http.Handler) http.Handler {

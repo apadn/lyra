@@ -1685,17 +1685,68 @@
   });
 
   /* ---------------- auth / boot ---------------- */
+  let setupMode = false;
+
+  function applyLoginMode(setup) {
+    setupMode = !!setup;
+    $("#loginSub").textContent = setup ? "首次使用，创建管理员账号" : "你的私人音乐流媒体";
+    $("#loginPass2Field").hidden = !setup;
+    $("#loginBtn").textContent = setup ? "创建账号" : "登录";
+    $("#loginFoot").textContent = setup
+      ? "该账号拥有管理员权限，之后可在设置里添加其他用户"
+      : "支持 Subsonic 协议客户端接入";
+    $("#loginUser").placeholder = setup ? "2 到 32 个字符" : "admin";
+    $("#loginPass").placeholder = setup ? "至少 6 个字符" : "••••••••";
+    $("#loginPass").setAttribute("autocomplete", setup ? "new-password" : "current-password");
+    $("#loginError").textContent = "";
+  }
+
+  function showLogin(setup) {
+    $("#boot").classList.add("hide");
+    $("#login").hidden = false;
+    const last = API.local.get("lyra.lastUser", "");
+    $("#loginUser").value = setup ? "" : last;
+    applyLoginMode(setup);
+    if (setup) $("#loginUser").focus();
+  }
+
+  async function setupRequired() {
+    try {
+      const res = await fetch("/api/setup", { headers: { Accept: "application/json" } });
+      if (!res.ok) return false;
+      const data = await res.json();
+      return !!data.needed;
+    } catch (e) { return false; }
+  }
+
   $("#loginForm").addEventListener("submit", async e => {
     e.preventDefault();
     const user = $("#loginUser").value.trim();
     const pass = $("#loginPass").value;
     const btn = $("#loginBtn");
     const err = $("#loginError");
+    const idle = setupMode ? "创建账号" : "登录";
     if (!user || !pass) { err.textContent = "请输入用户名和密码"; return; }
+    if (setupMode) {
+      if (user.length < 2) { err.textContent = "用户名至少 2 个字符"; return; }
+      if (pass.length < 6) { err.textContent = "密码至少 6 个字符"; return; }
+      if (pass !== $("#loginPass2").value) { err.textContent = "两次输入的密码不一致"; return; }
+    }
     btn.disabled = true;
-    btn.textContent = "正在登录…";
+    btn.textContent = setupMode ? "正在创建…" : "正在登录…";
     err.textContent = "";
     try {
+      if (setupMode) {
+        const res = await fetch("/api/setup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: user, password: pass })
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || "创建账号失败");
+        }
+      }
       await API.login(user, pass);
       API.local.set("lyra.lastUser", user);
       await enterApp();
@@ -1705,7 +1756,7 @@
       setTimeout(() => $(".login-card").classList.remove("shake"), 450);
     } finally {
       btn.disabled = false;
-      btn.textContent = "登录";
+      btn.textContent = idle;
     }
   });
 
@@ -1749,10 +1800,10 @@
     applyTheme();
     $("#bootLogo").innerHTML = "";
     $("#loginLogo").innerHTML = "";
-    if (!API.creds) {
-      $("#boot").classList.add("hide");
-      $("#login").hidden = false;
-      $("#loginUser").value = API.local.get("lyra.lastUser", "");
+    const needed = await setupRequired();
+    if (needed) API.clearCreds();
+    if (needed || !API.creds) {
+      showLogin(needed);
       return;
     }
     try {
@@ -1760,9 +1811,7 @@
       await enterApp();
     } catch (e) {
       API.clearCreds();
-      $("#boot").classList.add("hide");
-      $("#login").hidden = false;
-      $("#loginUser").value = API.local.get("lyra.lastUser", "");
+      showLogin(false);
       $("#loginError").textContent = e.code === 40 ? "登录已过期，请重新登录" : "";
     }
   }

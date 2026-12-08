@@ -23,7 +23,7 @@ git clone <repo> lyra && cd lyra
 MUSIC_DIR=/volume1/music docker compose up -d
 ```
 
-默认端口 `4533`，默认账号 `admin` / `lyra123`，首次登录后到「设置 → 账号」修改。
+默认端口 `4533`。第一次打开网页会要求创建管理员账号，账号密码只存在本地数据库，与部署时的环境变量无关。之后在「设置 → 账号 → 用户管理」里添加其他成员。
 
 也可以用 `docker run`：
 
@@ -32,7 +32,6 @@ docker run -d --name lyra \
   -p 4533:4533 \
   -v /volume1/music:/music:ro \
   -v ./data:/data \
-  -e LYRA_ADMIN_PASSWORD=lyra123 \
   ghcr.io/apadn/lyra:latest
 ```
 
@@ -43,8 +42,6 @@ docker run -d --name lyra \
 | `LYRA_PORT` | `4533` | 容器内监听端口 |
 | `LYRA_MUSIC_DIR` | `/music` | 音乐目录 |
 | `LYRA_DATA_DIR` | `/data` | 数据库、封面、密钥 |
-| `LYRA_ADMIN_USER` | `admin` | 首次启动创建的管理员 |
-| `LYRA_ADMIN_PASSWORD` | 随机 | 留空时随机生成，写入 `/data/initial-password.txt` |
 | `LYRA_SCAN_ON_START` | `true` | 启动时扫描 |
 | `LYRA_SCAN_INTERVAL` | `0` | 定时扫描间隔（分钟），0 为关闭 |
 | `LYRA_FFMPEG` / `LYRA_FFPROBE` | `ffmpeg` / `ffprobe` | 可执行文件路径 |

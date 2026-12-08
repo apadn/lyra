@@ -42,6 +42,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.handleREST(w, r)
 	case path == "/api/version":
 		writeJSON(w, map[string]any{"name": "Lyra", "version": s.ver})
+	case path == "/api/setup":
+		s.handleSetup(w, r)
 	case path == "/api/stats":
 		s.handleStats(w, r)
 	case path == "/healthz":

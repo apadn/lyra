@@ -34,7 +34,7 @@
   <form class="login-card" id="loginForm" autocomplete="on">
     <div class="login-logo" id="loginLogo"></div>
     <h1>Lyra</h1>
-    <p class="login-sub">你的私人音乐流媒体</p>
+    <p class="login-sub" id="loginSub">你的私人音乐流媒体</p>
     <label class="field">
       <span>用户名</span>
       <input id="loginUser" name="username" type="text" autocomplete="username" spellcheck="false" placeholder="admin">
@@ -42,6 +42,10 @@
     <label class="field">
       <span>密码</span>
       <input id="loginPass" name="password" type="password" autocomplete="current-password" placeholder="••••••••">
+    </label>
+    <label class="field" id="loginPass2Field" hidden>
+      <span>确认密码</span>
+      <input id="loginPass2" type="password" autocomplete="new-password" placeholder="再输入一次">
     </label>
     <button class="btn-primary" type="submit" id="loginBtn">登录</button>
     <p class="login-error" id="loginError" role="alert"></p>
