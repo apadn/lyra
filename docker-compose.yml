@@ -1,22 +1,12 @@
 services:
   lyra:
     image: ghcr.io/apadn/lyra:latest
-    build: .
     container_name: lyra
     restart: unless-stopped
     ports:
       - "${LYRA_PORT:-4533}:4533"
     environment:
-      LYRA_PORT: 4533
-      LYRA_SCAN_ON_START: "true"
-      LYRA_SCAN_INTERVAL: "0"
       TZ: ${TZ:-Asia/Shanghai}
     volumes:
       - ./data:/data
       - ${MUSIC_DIR:-./music}:/music:ro
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4533/healthz >/dev/null 2>&1 || exit 1"]
-      interval: 30s
-      timeout: 4s
-      retries: 3
-      start_period: 15s

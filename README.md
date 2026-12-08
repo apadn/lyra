@@ -19,7 +19,6 @@
 
 ```bash
 git clone <repo> lyra && cd lyra
-# 编辑 docker-compose.yml，把 MUSIC_DIR 指向音乐目录
 MUSIC_DIR=/volume1/music docker compose up -d
 ```
 
@@ -71,7 +70,7 @@ docker run -d --name lyra \
 ## 本地构建
 
 ```bash
-docker build --build-arg VERSION=1.0.0 -t ghcr.io/apadn/lyra:1.0.0 .
+docker build --build-arg VERSION=1.0.2 -t ghcr.io/apadn/lyra:1.0.2 .
 ```
 
 前端资源通过 `go:embed` 编译进二进制，仓库内无需 Node 构建步骤。
