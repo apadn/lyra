@@ -20,7 +20,7 @@ import (
 	"github.com/apadn/lyra/internal/web"
 )
 
-var version = "1.0.1"
+var version = "1.0.2"
 
 func main() {
 	log.SetFlags(log.Ltime)
