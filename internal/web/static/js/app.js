@@ -736,6 +736,8 @@
   /* ---------------- player ---------------- */
   const audio = $("#audio");
   audio.volume = S.volume;
+  let pendingSeek = 0;
+  let restoreQuiet = false;
 
   function streamURL(t) {
     if (S.quality === "raw") return API.url("stream", { id: t.id, format: "raw" });
@@ -760,11 +762,43 @@
     playCurrent();
   }
 
+  function saveQueue() {
+    if (!S.current || !S.queue.length) return;
+    API.local.set("lyra.player", { queue: S.queue, qi: S.qi });
+  }
+
+  function savePos(pos) {
+    if (!S.current) return;
+    API.local.set("lyra.pos", {
+      id: S.current.id,
+      pos: Math.max(0, pos !== undefined ? Number(pos) || 0 : (audio.currentTime || 0))
+    });
+  }
+
+  function restorePlayer() {
+    const saved = API.local.get("lyra.player", null);
+    if (!saved || !Array.isArray(saved.queue) || !saved.queue.length) return;
+    const valid = saved.queue.filter(t => t && t.id !== null && t.id !== undefined && t.id !== "");
+    if (!valid.length) return;
+    const queue = normalizeQueue(valid);
+    const qi = Math.max(0, Math.min(Number(saved.qi) || 0, queue.length - 1));
+    S.queue = queue;
+    S.qi = qi;
+    S.current = queue[qi];
+    const pos = API.local.get("lyra.pos", null);
+    pendingSeek = pos && String(pos.id) === String(S.current.id) ? Math.max(0, Number(pos.pos) || 0) : 0;
+    restoreQuiet = true;
+    audio.src = streamURL(S.current);
+    updateMediaSession();
+  }
+
   function playCurrent() {
     const t = S.queue[S.qi];
     if (!t) return;
     S.current = t;
     S.scrobbled = false;
+    pendingSeek = 0;
+    restoreQuiet = false;
     audio.src = streamURL(t);
     audio.play().catch(err => {
       if (err.name !== "AbortError") toast("播放失败：" + err.message);
@@ -773,7 +807,8 @@
     renderNowPlaying();
     updateMediaSession();
     markPlaying();
-    API.local.set("lyra.lastTrack", t.id);
+    saveQueue();
+    savePos(0);
   }
 
   function markPlaying() {
@@ -801,6 +836,7 @@
       S.playing = false;
       audio.pause();
       audio.currentTime = 0;
+      savePos(0);
       renderPlaybar();
       return;
     }
@@ -818,12 +854,19 @@
 
   function togglePlay() {
     if (!S.current) {
-      if (S.queue.length) { playCurrent(); return; }
+      if (S.queue.length) {
+        if (!(S.qi >= 0 && S.qi < S.queue.length)) S.qi = 0;
+        playCurrent();
+        return;
+      }
       playRandom();
       return;
     }
-    if (audio.paused) audio.play().catch(() => toast("无法播放该文件"));
-    else audio.pause();
+    if (audio.paused) {
+      restoreQuiet = false;
+      if (!audio.src || audio.error) audio.src = streamURL(S.current);
+      audio.play().catch(() => toast("无法播放该文件"));
+    } else audio.pause();
   }
 
   async function playRandom() {
@@ -1308,9 +1351,13 @@
 
   function logout(msg) {
     API.clearCreds();
+    API.local.del("lyra.player");
+    API.local.del("lyra.pos");
     S.user = null;
     S.queue = [];
+    S.qi = -1;
     S.current = null;
+    pendingSeek = 0;
     audio.pause();
     audio.removeAttribute("src");
     $("#app").hidden = true;
@@ -1406,6 +1453,7 @@
       case "queue-album": {
         const res = await API.call("getAlbum", { id: id });
         (res.album.song || []).forEach(s => S.queue.push(normalizeQueue([s])[0]));
+        saveQueue();
         toast("已加入队列");
         break;
       }
@@ -1511,6 +1559,8 @@
       case "clear-queue": {
         S.queue = S.current ? [S.current] : [];
         S.qi = S.current ? 0 : -1;
+        saveQueue();
+        savePos();
         openQueue();
         break;
       }
@@ -1633,6 +1683,7 @@
     else if (e.key === "/") { e.preventDefault(); $("#searchInput").focus(); }
   });
 
+  let lastPosSave = 0;
   // audio lifecycle
   audio.addEventListener("play", () => {
     S.playing = true;
@@ -1646,10 +1697,12 @@
     document.body.classList.remove("audio-playing");
     $("#nowplaying").classList.remove("is-playing");
     syncPlaybar(); syncNowPlaying();
+    savePos();
     if (navigator.mediaSession) navigator.mediaSession.playbackState = "paused";
   });
   audio.addEventListener("timeupdate", () => {
     syncPlaybar();
+    if (Date.now() - lastPosSave > 5000) { lastPosSave = Date.now(); savePos(); }
     if (!S.scrobbled && audio.currentTime > 20 && S.current) {
       S.scrobbled = true;
       API.call("scrobble", { id: S.current.id, submission: "true" }).catch(() => {});
@@ -1657,10 +1710,23 @@
   });
   audio.addEventListener("ended", () => playNext(true));
   audio.addEventListener("error", () => {
-    if (!S.current || !audio.src) return;
+    if (!S.current || !audio.src || restoreQuiet) return;
     toast("音频加载失败，试试在设置中切换音质");
   });
-  audio.addEventListener("loadedmetadata", () => syncPlaybar());
+  audio.addEventListener("loadedmetadata", () => {
+    if (pendingSeek > 0) {
+      const dur = isFinite(audio.duration) ? audio.duration : 0;
+      const target = dur > 0 ? Math.min(pendingSeek, Math.max(0, dur - 0.5)) : pendingSeek;
+      try { audio.currentTime = target; } catch (e) { /* ignore */ }
+      pendingSeek = 0;
+    }
+    syncPlaybar();
+  });
+
+  window.addEventListener("pagehide", () => savePos());
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") savePos();
+  });
 
   $("#content").addEventListener("scroll", () => {
     $("#topbar").classList.toggle("scrolled", $("#content").scrollTop > 20);
@@ -1766,21 +1832,12 @@
     $("#boot").classList.add("hide");
     try {
       await loadCore();
+      restorePlayer();
       renderSidebar();
       renderTopbar();
       renderTabbar();
       renderPlaybar();
       await route();
-      loadSongs().then(() => {
-        const last = API.local.get("lyra.lastTrack", null);
-        if (last) {
-          const t = S.songs.find(x => String(x.id) === String(last));
-          if (t && !S.current) {
-            S.queue = normalizeQueue([t]); S.qi = 0; S.current = S.queue[0];
-            renderPlaybar();
-          }
-        }
-      }).catch(() => {});
       pollScanOnce();
     } catch (e) {
       toast("加载失败：" + e.message);

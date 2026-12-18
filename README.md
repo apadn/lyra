@@ -115,7 +115,7 @@ docker run -d --name lyra \
 ## 本地构建
 
 ```bash
-docker build --build-arg VERSION=1.0.2 -t ghcr.io/apadn/lyra:1.0.2 .
+docker build --build-arg VERSION=1.0.3 -t ghcr.io/apadn/lyra:1.0.3 .
 ```
 
 前端资源通过 `go:embed` 编译进二进制，仓库内无需 Node 构建步骤。
